@@ -4,6 +4,9 @@
 
 AgentForge also retains a command-line workflow for running the engineering team without the web dashboard.
 
+<img width="1510" height="751" alt="Screenshot 2026-12-28 at 11 48 14 AM" src="https://github.com/user-attachments/assets/47ea61db-5333-4fc4-958c-e5eb02f5fb23" />
+
+
 ## Features
 
 - **Project generation dashboard:** Describe the software you want to build and start an AI engineering run.
