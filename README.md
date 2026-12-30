@@ -12,6 +12,10 @@ AgentForge also retains a command-line workflow for running the engineering team
 - **Live-updating logs:** View CrewAI output in the dashboard while the workflow runs.
 - **Launch generated apps:** When generation finishes and a launchable artifact is available, launch the Gradio application from the dashboard.
 - **CLI alternative:** Run the engineering crew and launch a generated app using the original terminal commands.
+- **Mandatory automated validation:** Independently executes generated backend unit tests, application startup checks, and frontend integration tests inside Docker before permitting dashboard launch.
+- **Runtime API inspection:** Agents inspect live Gradio endpoint contracts and serialized responses to improve integration test reliability.
+- **Validation dashboard:** Displays individual test suite results, test counts, failures, errors, startup status, and overall validation outcomes.
+- **Validation-gated launch:** Generated applications are only launchable through the dashboard after all mandatory validation stages pass.
 
 ## Architecture
 
@@ -213,24 +217,41 @@ The CLI host launcher executes generated code on your machine; it is **not sandb
 
 **Important:** Each new crew generation calls `reset_sandbox()`, which clears the shared `sandbox/`. The dashboard backend preserves generated outputs by run where supported, but CLI users should back up anything they want to retain before starting another run. `uv init --no-workspace` keeps generated apps outside the root uv workspace.
 
-## Verify generated output
+## Automated application validation
 
-Inspect `sandbox/design.md`, the generated source files, `sandbox/test_summary.md`, and the run logs. A generated `test_summary.md` is an agent-produced summary—not independent proof that the application works.
+AgentForge independently validates generated applications before
+allowing them to be launched through the dashboard.
 
-If the generated application provides a frontend validation script, run it using the appropriate generated environment:
+The validation pipeline consists of three stages:
 
-```bash
-cd sandbox
-UV_PROJECT_ENVIRONMENT=.venv-host uv run _validate.py
-```
+| Stage | Purpose |
+| --- | --- |
+| Backend unit tests | Verify business logic, state changes and edge cases. |
+| Application startup | Launch the generated Gradio application and verify that it responds successfully over HTTP. |
+| Frontend integration tests | Execute real Gradio endpoints and verify observable application behavior and state transitions. |
 
-Run the generated test file similarly (its name varies by run):
+The generated project must contain:
 
-```bash
-UV_PROJECT_ENVIRONMENT=.venv-host uv run test_account_service.py
-```
+- `app.py`
+- `test_backend.py`
+- `test_integration.py`
 
-The generated application may have additional dependencies. The strongest validation includes successful tests, frontend validation, launching the app, and manually exercising its core functions.
+Validation executes inside Docker using the generated project's
+locked dependency environment.
+
+A project fails validation if required files are missing, no tests
+are executed, tests fail or are skipped, execution errors occur,
+or application startup fails.
+
+The dashboard displays validation results and prevents application
+launch unless all mandatory stages pass.
+
+The engineering agents also use runtime API inspection to discover
+actual Gradio endpoint inputs, outputs and response formats before
+writing integration tests.
+
+Validation improves application reliability but does not guarantee
+complete requirements coverage or browser-level correctness.
 
 ## Repository layout
 
@@ -239,6 +260,8 @@ agentForge/
 ├── frontend/
 │   ├── src/
 │   │   ├── components/              # Dashboard UI components
+│   │   ├── ValidationStatus.tsx           # Automated validation results
+│   │   ├── ExecutionProgress.tsx          # Agent and validation progress
 │   │   ├── hooks/useExecution.ts     # Execution state, polling, launch action
 │   │   ├── types/                    # Frontend TypeScript types
 │   │   ├── api.ts                    # Requests to FastAPI
@@ -250,7 +273,8 @@ agentForge/
 │   ├── schemas.py                    # Pydantic API models
 │   ├── run_manager.py                # Run lifecycle, logs, artifacts
 │   ├── crew_runner.py                # CrewAI subprocess integration
-│   └── app_launcher.py               # Dashboard Gradio launch integration
+│   ├── app_launcher.py               # Dashboard Gradio launch integration
+│   └── validator.py                   # Independent Docker validation
 ├── src/engineering_team/
 │   ├── config/agents.yaml            # Agent roles and LLM config
 │   ├── config/tasks.yaml             # Task definitions and contexts

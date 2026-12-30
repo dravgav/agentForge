@@ -88,6 +88,12 @@ def launch_project(run_id: str):
             detail="Project generation is not complete",
         )
 
+    if run.validation is None or not run.validation.passed:
+        raise HTTPException(
+            status_code=409,
+            detail="Project has not passed mandatory validation",
+        )
+
     if not run.artifact_ready:
         raise HTTPException(
             status_code=409,

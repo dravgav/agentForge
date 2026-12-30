@@ -1,62 +1,392 @@
 design_task:
   description: >
-    Take the high level requirements described here and prepare a detailed design for the engineering team;
+    Take the high-level requirements described here and prepare
+    a detailed design for the engineering team.
+
     Here are the requirements: {requirements}
-    IMPORTANT: Only output the design in markdown format, laying out the module(s), classes, functions.
-    Do not actually write any code. Function or method signatures only.
-    You should assign work to the following engineers: backend_engineer, frontend_engineer, test_engineer.
-    The backend_engineer should write the backend python code.
-    The frontend_engineer should make a gradio app.
-    The test_engineer should write unit tests for the backend module.
-    All engineers will be working in the same sandbox directory. There is no directory structure, all files are in the same directory.
-    Everything runs in a uv project with gradio installed.
+
+    IMPORTANT: Only output the design in markdown format,
+    laying out modules, classes, functions and interfaces.
+    Do not actually write implementation code.
+
+    Assign work to the following engineers:
+    backend_engineer, frontend_engineer, test_engineer.
+
+    The backend_engineer is responsible for Python business logic.
+    The frontend_engineer is responsible for the Gradio application.
+    The test_engineer is responsible for backend unit tests and
+    frontend integration tests.
+
+    Your design must include:
+
+    1. Backend module structure and public method signatures.
+    2. Gradio UI components and their event bindings.
+    3. Input and output contracts for each frontend callback.
+    4. State management and component update requirements.
+    5. Stable API endpoint names for testable user actions.
+    6. Backend unit test scenarios.
+    7. Frontend integration test scenarios.
+    8. Expected observable results for every major user action.
+    9. Acceptance criteria derived from the original requirements.
+    10. An application state initialization strategy that allows
+        each independent integration test to start with fresh state.
+    11. Test setup and teardown requirements that prevent state
+        from leaking between independent test cases.
+    12. A distinction between internal Python callback contracts
+        and public Gradio client API contracts, including
+        exposed input parameters, visible output values,
+        and internally managed session state.
+    13. Expected observable responses for each major public
+        endpoint, including component configuration updates
+        and subsequent user actions.
+
+    Integration test scenarios must exercise real Gradio events,
+    including input preprocessing, callback execution, output
+    postprocessing and state changes.
+
+    All engineers work in the same sandbox directory.
+    All files are in the same directory with no subpackages.
+
+    The environment contains Gradio 6, gradio_client and the
+    Python standard library.
+
   expected_output: >
-    A detailed design to achieve the requirements, identifying code structure, and assignments to the engineers.
+    A detailed technical design specifying backend contracts,
+    frontend event contracts, agent responsibilities, unit
+    test scenarios, integration test scenarios and acceptance
+    criteria.
+
   agent: engineering_lead
   output_file: sandbox/design.md
 
+
 code_task:
   description: >
-    Write a python code that implements the design described by the engineering lead, in order to achieve the requirements.
+    Implement the Python backend described by the engineering lead.
+
     Here are the requirements: {requirements}
+
+    Implement only backend business logic.
+
+    Do not create or modify app.py.
+    Do not create frontend components.
+    Do not create test files assigned to the test engineer.
+
+    Ensure the backend has a clear public interface and handles
+    invalid inputs and relevant edge cases.
+
+    Use only the Python standard library.
+
+    Use the sandbox tools to write the backend module and
+    verify that it can be imported and executed.
+
   expected_output: >
-    Python files written to the sandbox and tested that implement the design and achieve the requirements.
-    IMPORTANT: Use your sandbox tools to write and check the code.
+    Python backend module files written to the sandbox,
+    implementing the design and required business logic.
+
   agent: backend_engineer
+
   context:
     - design_task
 
+
 frontend_task:
   description: >
-    Write a gradio UI in a module app.py that demonstrates the backend code, as described in the design.
-    Assume there is only 1 user, and have the UI be professional, polished, clean.
-    Then write a separate validation script (e.g. _validate.py) that imports app.py and confirms the Blocks object constructs without error, and run it via your sandbox tools.
-    IMPORTANT: the validation script must NOT call `.launch()` — that would block until timeout. Just import and instantiate.
+    Implement the Gradio 6 UI in app.py using the backend
+    module and design provided by the engineering lead.
+
     Here are the requirements: {requirements}
+
+    Assume one user. Make the UI professional, polished,
+    clean and functional.
+
+    MANDATORY FRONTEND CONTRACT:
+
+    - Define a function named create_demo() that returns
+      a gr.Blocks application.
+    - Each invocation of create_demo() must initialize an independent
+      application instance with fresh mutable application state.
+    - Do not use module-level mutable backend instances or global
+      variables to store application data or undo history.
+    - Initialize backend managers and mutable state inside the
+      application factory or through an isolated session-state mechanism.
+    - All callbacks belonging to an application instance must operate
+      on that instance's state.
+    - Separate application instances must not share mutable data.
+    - If persistent storage is required, support isolated temporary
+      storage during integration testing.
+    - Importing app.py must not start a server.
+    - Launch the application only inside the
+      if __name__ == "__main__" guard.
+    - Each major user action must have an explicit,
+      unique api_name on its actual Gradio event binding.
+    - The named API must execute the same callback used
+      by the corresponding UI control.
+    - Callback arguments must match the declared inputs.
+    - Callback return values must match declared outputs.
+    - Any gr.State inputs and outputs must be wired correctly.
+    - Distinguish internal Python callback signatures from
+      the public Gradio client API signatures.
+    - Gradio session state must be managed internally by
+      Gradio and must not require API clients to manually
+      supply or retrieve Python state objects.
+    - Return component values using formats supported by
+      the installed Gradio version.
+    - Ensure that dynamic component configuration updates
+      can be correctly serialized through Gradio endpoints.
+    - Ensure that successive API requests within the same
+      client session preserve application state correctly.
+    - Dynamic dropdown, radio and checkbox choices must
+      be updated using component configuration updates,
+      not by returning choices as ordinary selected values.
+    - After each mutation, refresh all affected components.
+    - Do not enable arbitrary custom dropdown values merely
+      to hide invalid component state.
+    - Handle invalid inputs gracefully.
+
+    FRONTEND API VERIFICATION:
+
+    After implementing app.py and completing the construction
+    check, use the Inspect Gradio API tool to discover the
+    actual public endpoint contracts.
+
+    Execute representative user actions through their real
+    named endpoints using the inspection tool.
+
+    Verify that the returned data matches the expected
+    observable application behavior.
+
+    Fix any confirmed callback, state management, component
+    update or serialization defects before completing the
+    frontend task.
+
+    Document the verified public API endpoint names, accepted
+    arguments and returned outputs for the test engineer.
+    Do not report guessed contracts as verified contracts.
+
+
+    Use Context7 documentation where available. If unavailable,
+    verify uncertain API behavior using the installed Gradio
+    version and sandbox execution tools.
+
+    Write and execute a construction validation script to
+    verify that create_demo() returns a valid Blocks object.
+
+    Do not run a blocking server through the Python file
+    execution tool. Application startup and real event
+    execution will be tested by the test engineer.
+
+    Do not modify backend business logic unless necessary
+    and explicitly explain any such changes.
+
   expected_output: >
-    A gradio UI in module app.py written to the sandbox that demonstrates the functionality.
-    The file should be ready so that it can be run as-is, in the same sandbox directory as the backend code.
-    IMPORTANT: Use your sandbox tools to write and check the code.
+    A functional Gradio application in app.py with a
+    create_demo() factory, stable named event endpoints,
+    correctly wired callbacks and component state updates.
+
+    Include the actual outcome of the construction check
+    and document the endpoint names and their input/output
+    contracts for the test engineer.
+
   agent: frontend_engineer
+
   context:
     - code_task
     - design_task
 
+
 test_task:
   description: >
-    Write unit tests for the backend module, in a single test file, using the stdlib `unittest` module.
-    Do not write tests for app.py (the gradio frontend).
-    Fix any errors in the backend code so that the unit tests pass.
-    Keep working until all unit tests pass.
-    If you change any backend code, ensure that the unit tests pass and that the gradio app in app.py will still work.
-    Avoid making any changes that might break the gradio app in app.py.
+    Test the generated application against the original
+    requirements and the engineering design.
+
+    Here are the requirements: {requirements}
+
+    You must produce two separate test files:
+
+    1. test_backend.py
+    2. test_integration.py
+
+    Both files must use Python's unittest framework.
+
+    BACKEND TEST REQUIREMENTS:
+
+    - Test core backend functionality.
+    - Test valid and invalid inputs.
+    - Test relevant edge cases.
+    - Verify state changes and return values.
+    - Cover the major business operations.
+
+    FRONTEND INTEGRATION TEST REQUIREMENTS:
+
+    - Import create_demo from app.py.
+    - Start the real Gradio application locally.
+    - Use gradio_client.Client to invoke its actual named
+      event endpoints.
+    - Use the same Client instance throughout each
+      multi-action workflow to preserve session state.
+    - Verify all major user actions.
+    - Assert meaningful observable results after each action.
+    - Verify dynamic component configuration updates.
+    - Verify that newly created selectable values can be
+      passed into subsequent actions.
+    - Verify invalid input handling.
+    - Verify multi-step workflows and state transitions.
+    - Ensure the application is closed after testing.
+
+    MANDATORY GRADIO API CONTRACT DISCOVERY:
+
+    Before writing frontend integration tests, inspect
+    app.py and use the Inspect Gradio API tool.
+
+    Discover the actual public named endpoints, exposed
+    input parameters and returned outputs.
+
+    Execute representative valid and invalid endpoint calls
+    and inspect their actual response values and types.
+
+    Use the same session when probing multi-action workflows.
+    Use fresh sessions when probing independent workflows.
+
+    Derive test expectations from the original requirements
+    and engineering design. Use observed API responses to
+    understand their serialization and structure, not to
+    redefine incorrect application behavior as correct.
+
+    GRADIO CLIENT STATE REQUIREMENTS:
+
+    - Internal Python callback signatures are not necessarily
+      identical to public Gradio client API signatures.
+    - gr.State is managed internally by Gradio.
+    - Do not pass gr.State values or placeholder None values
+      for hidden state parameters to Client.predict().
+    - Do not expect Python backend manager objects or hidden
+      state objects to appear in public API results.
+    - Verify state changes using observable application
+      behavior across successive requests.
+    - Use verified named endpoints with the api_name argument
+      rather than guessing function indices.
+
+    RESPONSE VALIDATION REQUIREMENTS:
+
+    - Inspect actual endpoint response shapes before writing
+      assertions or unpacking returned values.
+    - Account for Gradio component serialization, including
+      Dataframe, JSON, Dropdown and configuration updates.
+    - Distinguish component values from configuration updates.
+    - Normalize serialization differences where appropriate
+      while preserving meaningful behavioral assertions.
+    - Never append or discard arbitrary response values
+      merely to satisfy an expected tuple length.
+    - Never assume that Python callback return values will
+      be exposed unchanged through the public API.
+    - Verify the contents of returned data, not merely that
+      the endpoint executed without raising an exception.
+
+    TEST FAILURE DIAGNOSIS:
+
+    For every unsuccessful test, classify the cause as one
+    of the following before attempting a correction:
+
+    - Incorrect test assumptions or assertions.
+    - Incorrect API request or response handling.
+    - Frontend application implementation defect.
+    - Backend business logic defect.
+    - Infrastructure or environment failure.
+
+    Investigate failures using the actual traceback and
+    relevant endpoint responses.
+
+    Correct invalid tests when their assumptions are wrong.
+
+    Correct app.py or backend modules when valid tests reveal
+    genuine implementation defects.
+
+    If the cause of a frontend failure is unclear, use the
+    Inspect Gradio API tool again to examine the relevant
+    endpoint before making another speculative correction.
+
+    After each correction, rerun the relevant test suite.
+
+    Before completing the QA task, rerun both complete
+    test suites against the final versions of the files.
+
+    TEST ISOLATION REQUIREMENTS:
+
+    - Every independent integration test must start with a fresh
+      application instance and a known initial application state.
+    - Use unittest setUp() to initialize a new application instance
+      and a new Gradio client before each independent test.
+    - Register server and resource cleanup using addCleanup()
+      or equivalent reliable cleanup mechanisms.
+    - Do not share mutable application state or Gradio client
+      instances between independent test methods.
+    - Do not use setUpClass() to share a mutable running application
+      across independent tests.
+    - Use the same client instance throughout a single multi-action
+      test to preserve state within that workflow.
+    - Each test must create its own required test data.
+    - Each test must be independent of the execution order and
+      outcomes of other tests.
+    - Never assume a previous test created data required by
+      the current test.
+    - Do not assume generated identifiers unless they are guaranteed
+      by the current test's setup.
+    - If application state persists on disk, use an isolated
+      temporary storage location for each test.
+    - Ensure that application servers and resources are cleaned up
+      even if a test fails or raises an exception.
+    - Execute the complete integration suite more than once
+      to check for inconsistent results.
+
+    Do not substitute direct Python callback calls for
+    actual Gradio endpoint integration tests.
+
+    Do not mock the Gradio client or backend business logic
+    in integration tests.
+
+    A successful server startup alone is not a passing
+    integration test.
+
+    Execute both test suites using the Run Sandbox Test
+    Suite tool and inspect the actual execution results.
+
+    Diagnose and correct genuine application defects and
+    invalid test assumptions, then rerun both test suites.
+
+    Do not consider a failing test fixed merely because
+    its original exception has changed into a different
+    exception or assertion failure.
+
+    Continue investigating and correcting failures until
+    both complete test suites pass or an unresolved blocker
+    prevents further progress.
+
+    Accurately report unresolved blockers and never claim
+    successful validation while tests remain unsuccessful.
+
+    Do not delete tests, weaken assertions, skip tests
+    or mark failures as expected to make validation pass.
+
+    If infrastructure or execution errors prevent testing,
+    report them accurately.
+
+    AgentForge will independently execute both test suites
+    after crew execution.
+
   expected_output: >
-    A single test file that can be run to test the backend module.
-    IMPORTANT: Use your sandbox tools to write and run the unit tests.
-    Output a summary of the results of the unit tests.
+    A test_backend.py file containing meaningful backend
+    unit tests and a test_integration.py file containing
+    real Gradio event integration tests.
+
+    Include actual execution outcomes, defects discovered,
+    fixes applied and any unresolved failures.
+
   agent: test_engineer
+
   context:
     - code_task
     - design_task
     - frontend_task
+
   output_file: sandbox/test_summary.md

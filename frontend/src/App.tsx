@@ -1,20 +1,20 @@
-
 import { useState } from "react";
 
 import ProjectInput from "./components/ProjectInput";
 import ExecutionProgress from "./components/ExecutionProgress";
 import ExecutionLogs from "./components/ExecutionLogs";
 import ProjectLauncher from "./components/ProjectLauncher";
+import ValidationStatus from "./components/ValidationStatus";
 
 import { useExecution } from "./hooks/useExecution";
 
 import "./App.css";
 
 function App() {
-  // Form state stays in the UI component
+  // Form state stays in the UI component.
   const [prompt, setPrompt] = useState("");
 
-  // Execution logic stays in useExecution hook
+  // Execution logic stays in useExecution hook.
   const {
     execution,
     isRunning,
@@ -54,11 +54,13 @@ function App() {
           prompt={prompt}
           setPrompt={setPrompt}
           onGenerate={() => startExecution(prompt)}
-          isRunning={isRunning}
+          isRunning={isRunning || launching}
+          runStatus={execution.runStatus}
         />
 
         <div className="summary-card">
           <span>Execution Status</span>
+
           <strong
             className={`status status-${execution.runStatus}`}
           >
@@ -69,6 +71,8 @@ function App() {
         <div className="dashboard-grid">
           <ExecutionProgress
             agents={execution.agents}
+            runStatus={execution.runStatus}
+            validation={execution.validation}
           />
 
           <ExecutionLogs
@@ -76,11 +80,18 @@ function App() {
           />
         </div>
 
+        <ValidationStatus
+          runStatus={execution.runStatus}
+          validation={execution.validation}
+        />
+
         <ProjectLauncher
           canLaunch={canLaunch}
           launching={launching}
           launchError={launchError}
           onLaunch={launchProject}
+          runStatus={execution.runStatus}
+          validation={execution.validation}
         />
       </main>
     </div>
