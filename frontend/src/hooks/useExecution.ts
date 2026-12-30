@@ -39,6 +39,7 @@ function createInitialState(): ExecutionState {
     runStatus: "idle",
     agents: initialAgents.map((agent) => ({ ...agent })),
     logs: [],
+    validation: null,
   };
 }
 
@@ -51,13 +52,17 @@ export function useExecution() {
   const [launching, setLaunching] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const isRunning =
-    starting || execution.runStatus === "running";
+    starting ||
+    execution.runStatus === "queued" ||
+    execution.runStatus === "running" ||
+    execution.runStatus === "validating";
 
-  // Launching will be implemented in the next milestone.
   // Do not enable the button until a real launch API exists.
+  // Launch is only permitted after mandatory validation passes.
   const canLaunch =
     execution.runStatus === "completed" &&
     artifactReady &&
+    execution.validation?.passed === true &&
     !launching &&
     runId !== null;
 
@@ -69,9 +74,10 @@ export function useExecution() {
     setStarting(true);
     setRunId(null);
     setExecution({
-      runStatus: "running",
+      runStatus: "queued",
       agents: initialAgents.map((agent) => ({ ...agent })),
       logs: [],
+      validation: null,
     });
 
     try {
@@ -145,13 +151,10 @@ export function useExecution() {
         }
 
         setExecution({
-          runStatus: completed
-            ? "completed"
-            : failed
-              ? "failed"
-              : "running",
+          runStatus: result.status,
           agents,
           logs,
+          validation: result.validation ?? null,
         });
 
         if (completed || failed) return;

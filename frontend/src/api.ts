@@ -1,13 +1,18 @@
-import type { AgentStatus } from "../../frontend/src/types/execution";
+import type {
+  AgentStatus,
+  RunStatus,
+  ValidationResult,
+} from "./types/execution";
 
 export interface RunResponse {
-    run_id: string;
-    status: "queued" | "running" | "completed" | "failed";
-    logs: string[];
-    artifact_ready: boolean;
-    error: string | null;
-    agent_statuses: Record<string, AgentStatus>;
-  }
+  run_id: string;
+  status: Exclude<RunStatus, "idle">;
+  logs: string[];
+  artifact_ready: boolean;
+  error: string | null;
+  agent_statuses: Record<string, AgentStatus>;
+  validation: ValidationResult | null;
+}
   
   const API_URL = "http://localhost:8000";
   

@@ -5,13 +5,20 @@ from pathlib import Path
 from threading import Lock
 from uuid import uuid4
 import json
-
+from backend.validator import (
+    validate_project,
+    DockerUnavailableError,
+)
 from backend.crew_runner import (
     PROJECT_ROOT,
     SANDBOX_DIR,
     execute_crew,
 )
-from backend.schemas import RunResponse, RunStatus
+from backend.schemas import (
+    RunResponse,
+    RunStatus,
+    ValidationResponse
+)
 
 LOG_DIR = PROJECT_ROOT / ".agentforge-runs"
 
@@ -62,6 +69,7 @@ class RunRecord:
     log_path: Path
     artifact_ready: bool = False
     error: str | None = None
+    validation: ValidationResponse | None = None
 
 
 class RunManager:
@@ -110,16 +118,28 @@ class RunManager:
         with self.lock:
             record = self.runs[run_id]
             record.status = "running"
+            record.artifact_ready = False
+            record.validation = None
+            record.error = None
             log_path = record.log_path
 
         success = False
         artifact_ready = False
         error = None
+        validation = None
 
         try:
-            success = execute_crew(prompt, log_path)
+            # Execute CrewAI
+            crew_success = execute_crew(prompt, log_path)
 
-            if success and (SANDBOX_DIR / "app.py").is_file():
+            if not crew_success:
+                error = "CrewAI execution failed. Review logs."
+
+            elif not (SANDBOX_DIR / "app.py").is_file():
+                error = "CrewAI did not generate the required app.py."
+
+            else:
+                # Save generated project artifacts
                 project_dir = LOG_DIR / run_id / "project"
 
                 shutil.copytree(
@@ -130,33 +150,85 @@ class RunManager:
                         ".venv-host",
                         "__pycache__",
                         ".pytest_cache",
+                        ".env",
+                        ".env.*",
                     ),
                 )
 
-                artifact_ready = (
-                    project_dir / "app.py"
-                ).is_file()
+                # Enter validation stage
+                with self.lock:
+                    record = self.runs[run_id]
+                    record.status = "validating"
+
+                # Execute mandatory validation
+                with log_path.open("a", encoding="utf-8") as logfile:
+                    logfile.write(
+                        "\n[Validation] Starting mandatory unit tests...\n"
+                    )
+                    logfile.flush()
+
+                    validation = validate_project(project_dir)
+
+                    logfile.write(
+                        "\n[Validation] Standard output:\n"
+                    )
+                    logfile.write(validation.stdout + "\n")
+
+                    logfile.write(
+                        "\n[Validation] Standard error:\n"
+                    )
+                    logfile.write(validation.stderr + "\n")
+
+                    logfile.write(
+                        f"\n[Validation] {validation.reason}\n"
+                    )
+                    logfile.flush()
+
+                # Enforce validation results
+                if not validation.passed:
+                    error = f"Validation failed: {validation.reason}"
+
+                elif not (project_dir / "app.py").is_file():
+                    error = "Required application artifacts are missing."
+
+                else:
+                    success = True
+                    artifact_ready = True
+
+        except DockerUnavailableError as exc:
+            error = f"Docker preflight failed: {exc}"
 
         except Exception as exc:
-            error = f"Execution or artifact saving failed: {exc}"
-            success = False
-
-        with self.lock:
-            record = self.runs[run_id]
-
-            record.status = (
-                "completed" if success else "failed"
+            error = (
+                f"Execution, artifact saving, or validation failed: "
+                f"{type(exc).__name__}: {exc}"
             )
-            record.artifact_ready = artifact_ready
 
-            if error:
-                record.error = error
-            elif not success:
-                record.error = (
-                    "CrewAI execution failed. Review logs."
+        finally:
+            # Finalize run status
+            with self.lock:
+                record = self.runs[run_id]
+
+                record.status = (
+                    "completed" if success else "failed"
                 )
 
-            self.active_run_id = None
+                record.artifact_ready = artifact_ready
+
+                if validation is not None:
+                    record.validation = ValidationResponse(
+                        **validation.to_dict()
+                    )
+
+                if error:
+                    record.error = error
+
+                elif not success:
+                    record.error = (
+                        "Execution failed. Review logs."
+                    )
+
+                self.active_run_id = None
 
     def get_run(self, run_id: str) -> RunResponse | None:
         with self.lock:
@@ -169,6 +241,7 @@ class RunManager:
             log_path = record.log_path
             artifact_ready = record.artifact_ready
             error = record.error
+            validation = record.validation
 
         logs = []
 
@@ -188,6 +261,7 @@ class RunManager:
             artifact_ready=artifact_ready,
             error=error,
             agent_statuses=read_agent_statuses(log_path),
+            validation=validation,
         )
 
 

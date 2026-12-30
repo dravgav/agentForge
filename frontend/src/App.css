@@ -269,3 +269,111 @@ button:hover:not(:disabled) {
   font-size: 13px;
   margin-top: 8px;
 }
+
+.status-queued {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+.status-validating {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+
+/* Automated validation */
+
+.validation-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.validation-metric {
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 16px;
+  min-width: 0;
+}
+
+.validation-metric span {
+  display: block;
+  font-size: 12px;
+  color: #6b7280;
+  margin-bottom: 8px;
+}
+
+.validation-metric strong {
+  display: block;
+  font-size: 26px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.validation-metric strong.metric-error {
+  color: #b91c1c;
+}
+
+.validation-message {
+  margin-top: 18px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.validation-success {
+  color: #15803d;
+}
+
+.validation-failed {
+  color: #b91c1c;
+}
+
+.validation-exit-code {
+  margin-bottom: 0;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+
+/* Responsive validation metrics */
+
+@media (max-width: 800px) {
+  .validation-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Multi-stage validation */
+
+.validation-suites {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.validation-suite {
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+}
+
+.validation-suite h3 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.validation-suite p {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.validation-overall {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
+}
